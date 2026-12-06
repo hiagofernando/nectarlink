@@ -1,0 +1,87 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Projeto do app iOS do NectarLink (XcodeGen). O CI gera o .xcodeproj com
+# `xcodegen generate` nesta pasta; o .xcodeproj não é versionado.
+#
+# Antes do xcodegen o CI precisa ter (ver README.md):
+#   1. ../../target/aarch64-apple-ios/release/libnectarlink_ffi.a
+#      (cargo rustc -p nectarlink-ffi --lib --release --target aarch64-apple-ios --crate-type staticlib)
+#   2. Sources/Generated/ com nectarlink_ffi.swift, NectarLinkFFI.h e NectarLinkFFI.modulemap
+#      (uniffi-bindgen generate --library ... --language swift --out-dir Sources/Generated)
+name: NectarLink
+
+options:
+  bundleIdPrefix: app.nectarlink
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: "5.10"
+    # Sem o modo estrito do Swift 6.
+    SWIFT_STRICT_CONCURRENCY: minimal
+    MARKETING_VERSION: "0.1.6"
+    CURRENT_PROJECT_VERSION: "1"
+    # O staticlib do Rust só existe para arm64 de aparelho.
+    ARCHS: arm64
+    # Onde fica o módulo C gerado (NectarLinkFFI). O arquivo gerado se chama
+    # NectarLinkFFI.modulemap (não module.modulemap), por isso o caminho vai
+    # explícito em OTHER_SWIFT_FLAGS; SWIFT_INCLUDE_PATHS fica para o cabeçalho.
+    SWIFT_INCLUDE_PATHS: $(SRCROOT)/Sources/Generated
+    OTHER_SWIFT_FLAGS:
+      - -Xcc
+      - -fmodule-map-file=$(SRCROOT)/Sources/Generated/NectarLinkFFI.modulemap
+
+targets:
+  # O Swift gerado pelo UniFFI, como módulo próprio: `import NectarLinkCore`.
+  NectarLinkCore:
+    type: framework.static
+    platform: iOS
+    sources:
+      - path: Sources/Generated
+        excludes:
+          - "*.h"
+          - "*.modulemap"
+    settings:
+      base:
+        PRODUCT_NAME: NectarLinkCore
+        PRODUCT_BUNDLE_IDENTIFIER: app.nectarlink.ios.core
+        DEFINES_MODULE: YES
+        GENERATE_INFOPLIST_FILE: YES
+        SKIP_INSTALL: YES
+
+  NectarLink:
+    type: application
+    platform: iOS
+    # Esquema compartilhado, para o `xcodebuild -scheme NectarLink` do CI achar.
+    scheme: {}
+    sources:
+      - path: Sources
+        excludes:
+          - "Generated/**"
+    dependencies:
+      # Framework estático: entra no binário do app, não é embutido.
+      - target: NectarLinkCore
+        embed: false
+    settings:
+      base:
+        PRODUCT_NAME: NectarLink
+        PRODUCT_BUNDLE_IDENTIFIER: app.nectarlink.ios
+        INFOPLIST_FILE: Resources/Info.plist
+        TARGETED_DEVICE_FAMILY: "1"
+        LIBRARY_SEARCH_PATHS: $(SRCROOT)/../../target/aarch64-apple-ios/release
+        # O .a vai pelo caminho completo, não por -lnectarlink_ffi: se houver um
+        # .dylib do mesmo nome na pasta, o ld escolhe o .dylib e o app não abre.
+        # Frameworks: só os que crates do grafo do nectarlink-ffi pedem no iOS
+        # (ver README.md). O CI confere com `--print native-static-libs`.
+        OTHER_LDFLAGS:
+          - $(SRCROOT)/../../target/aarch64-apple-ios/release/libnectarlink_ffi.a
+          # security-framework(-sys) via rustls-platform-verifier/rustls-native-certs; objc2-security.
+          - -framework
+          - Security
+          # system-configuration(-sys) via n0-dns-resolver; objc2-system-configuration via netdev/netwatch.
+          - -framework
+          - SystemConfiguration
+          # core-foundation(-sys) via security-framework, system-configuration, iana-time-zone.
+          - -framework
+          - CoreFoundation

@@ -1,0 +1,92 @@
+name: ios-ipa
+
+# Builds an unsigned NectarLink.ipa for a real iPhone (not the Simulator).
+# The .ipa is signed and installed later on the user's PC (iloader / Sideloadly).
+# Manual only: no push, pull_request or schedule trigger.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ipa:
+    name: Unsigned iPhone .ipa
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Show the Xcode version
+        run: xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Record the XcodeGen version
+        run: |
+          set -eu
+          brew list --versions xcodegen
+          xcodegen --version
+
+      - name: Rust toolchain (from rust-toolchain.toml) and the iOS target
+        run: |
+          set -eu
+          rustup toolchain install
+          rustup target add aarch64-apple-ios
+          rustc --version
+          cargo --version
+
+      - name: Build the Rust staticlib for iphoneos
+        run: |
+          set -eu
+          cargo rustc --locked -p nectarlink-ffi --lib --release --target aarch64-apple-ios --crate-type staticlib -- --print native-static-libs
+          test -f target/aarch64-apple-ios/release/libnectarlink_ffi.a
+
+      - name: Generate the Swift bindings (UniFFI library mode)
+        run: |
+          set -eu
+          mkdir -p ios/NectarLink/Sources/Generated
+          cargo run --quiet --locked -p nectarlink-ffi --features bindgen --bin uniffi-bindgen -- \
+            generate --library target/aarch64-apple-ios/release/libnectarlink_ffi.a \
+            --language swift --no-format --out-dir ios/NectarLink/Sources/Generated
+          ls -l ios/NectarLink/Sources/Generated
+          test -f ios/NectarLink/Sources/Generated/nectarlink_ffi.swift
+          test -f ios/NectarLink/Sources/Generated/NectarLinkFFI.h
+          test -f ios/NectarLink/Sources/Generated/NectarLinkFFI.modulemap
+
+      - name: Build for iphoneos without signing
+        working-directory: ios/NectarLink
+        run: |
+          set -eu
+          xcodegen generate
+          xcodebuild \
+            -project NectarLink.xcodeproj \
+            -scheme NectarLink \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package the .ipa and check its contents
+        working-directory: ios/NectarLink
+        run: |
+          set -eu
+          app="build/Build/Products/Release-iphoneos/NectarLink.app"
+          test -f "$app/Info.plist"
+          lipo -info "$app/NectarLink"
+          rm -rf Payload && mkdir Payload
+          cp -R "$app" Payload/
+          zip -qry NectarLink.ipa Payload
+          shasum -a 256 NectarLink.ipa | tee NectarLink.ipa.sha256
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nectarlink-ios-ipa
+          path: |
+            ios/NectarLink/NectarLink.ipa
+            ios/NectarLink/NectarLink.ipa.sha256

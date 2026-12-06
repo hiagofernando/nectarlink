@@ -5,3 +5,10 @@ cdylib_name = "nectarlink_ffi"
 # minSdk is 26: without this, uniffi 0.33 calls Reference.reachabilityFence
 # (API 28) on every method call on a Rust object and every object passed to Rust.
 java_8_compatible = true
+
+[bindings.swift]
+# App iOS (ios/NectarLink): o Swift gerado vira um target próprio (framework
+# estático), por isso o app escreve `import NectarLinkCore`.
+module_name = "NectarLinkCore"
+# Módulo C (cabeçalho + NectarLinkFFI.modulemap) que o Swift gerado importa.
+ffi_module_name = "NectarLinkFFI"

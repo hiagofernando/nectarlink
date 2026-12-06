@@ -1,0 +1,6 @@
+# Gerado pelo CI (uniffi-bindgen --language swift): não versionar.
+Sources/Generated/
+# Saída do xcodebuild.
+build/
+# Gerado pelo XcodeGen a partir do project.yml.
+*.xcodeproj

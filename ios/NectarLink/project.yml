@@ -17,7 +17,7 @@ options:
 
 settings:
   base:
-    SWIFT_VERSION: "5.10"
+    SWIFT_VERSION: "5.0"
     # Sem o modo estrito do Swift 6.
     SWIFT_STRICT_CONCURRENCY: minimal
     MARKETING_VERSION: "0.1.6"

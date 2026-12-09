@@ -2,8 +2,10 @@ name: ios-ipa
 
 # Builds an unsigned NectarLink.ipa for a real iPhone (not the Simulator).
 # The .ipa is signed and installed later on the user's PC (iloader / Sideloadly).
-# Manual only: no push, pull_request or schedule trigger.
+# Runs on a push to the ios branch or by hand; no pull_request or schedule trigger.
 on:
+  push:
+    branches: [ios]
   workflow_dispatch:
 
 permissions:
@@ -20,13 +22,20 @@ jobs:
       - name: Show the Xcode version
         run: xcodebuild -version
 
-      - name: Install XcodeGen
-        run: brew install xcodegen
+      - name: Install XcodeGen 2.49.0 (pinned, checked by SHA-256)
+        run: |
+          set -eu
+          XCODEGEN_VERSION=2.49.0
+          XCODEGEN_SHA256=ae5598b33a19ad1e23e775d6648f97375c3529c970905f489358a21055b65e53
+          curl -fsSL -o "$RUNNER_TEMP/xcodegen.zip" \
+            "https://github.com/yonaskolb/XcodeGen/releases/download/${XCODEGEN_VERSION}/xcodegen.zip"
+          echo "${XCODEGEN_SHA256}  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c -
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP/xcodegen"
+          echo "$RUNNER_TEMP/xcodegen/xcodegen/bin" >> "$GITHUB_PATH"
 
       - name: Record the XcodeGen version
         run: |
           set -eu
-          brew list --versions xcodegen
           xcodegen --version
 
       - name: Rust toolchain (from rust-toolchain.toml) and the iOS target
@@ -51,7 +60,8 @@ jobs:
             generate --library target/aarch64-apple-ios/release/libnectarlink_ffi.a \
             --language swift --no-format --out-dir ios/NectarLink/Sources/Generated
           ls -l ios/NectarLink/Sources/Generated
-          test -f ios/NectarLink/Sources/Generated/nectarlink_ffi.swift
+          # O UniFFI nomeia o .swift pelo module_name do uniffi.toml (NectarLinkCore).
+          ls ios/NectarLink/Sources/Generated/*.swift
           test -f ios/NectarLink/Sources/Generated/NectarLinkFFI.h
           test -f ios/NectarLink/Sources/Generated/NectarLinkFFI.modulemap
 

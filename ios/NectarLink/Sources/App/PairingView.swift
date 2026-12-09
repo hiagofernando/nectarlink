@@ -104,6 +104,11 @@ struct PairingView: View {
     private func takePending() {
         guard let pending = pendingLink else { return }
         link = pending
+        if case .failed(let reason) = model.status {
+            pendingLink = nil
+            model.pairing = .failed("O NectarLink não iniciou: \(reason)")
+            return
+        }
         guard model.status == .running else { return }
         pendingLink = nil
         model.join(link: pending)

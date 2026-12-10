@@ -23,7 +23,7 @@ O workflow é `.github/workflows/ios-ipa.yml` (só `workflow_dispatch`). Em resu
 
 ## Estrutura
 
-- `project.yml`: dois targets. `NectarLinkCore` (framework estático) compila o Swift gerado, para o app escrever `import NectarLinkCore`. `NectarLink` (app) liga o `.a` do Rust e os frameworks Security, SystemConfiguration e CoreFoundation, que são os pedidos no iOS pelas crates do grafo do `nectarlink-ffi` (security-framework, system-configuration, core-foundation e os objc2 equivalentes). CoreWLAN e SecurityFoundation também aparecem no `Cargo.lock`, mas só para macOS, e não estão no iOS.
+- `project.yml`: dois targets. `NectarLinkCore` (framework estático) compila o Swift gerado, para o app escrever `import NectarLinkCore`. `NectarLink` (app) liga o `.a` do Rust e os frameworks Security, SystemConfiguration e CoreFoundation, que são os pedidos no iOS pelas crates do grafo do `nectarlink-ffi` (security-framework, system-configuration, core-foundation e os objc2 equivalentes). Também liga a `libresolv` (`-lresolv`), usada pelo `netdev` para ler os servidores DNS. CoreWLAN e SecurityFoundation também aparecem no `Cargo.lock`, mas só para macOS, e não estão no iOS.
 - `Sources/App/`: `AppModel` (estado e chamadas ao core), `IOSPlatform` (os 78 métodos de `Platform`), `KeychainKeyProtector`, `CoreBridge` (eventos, rede e pastas), telas.
 - `Resources/Info.plist`: `NSLocalNetworkUsageDescription` (rede local) e o esquema `nectarlink://`, para o QR lido pela câmera do iPhone abrir o app. Sem `NSCameraUsageDescription` (o app não usa câmera) e sem `NSBonjourServices` (não usa Bonjour).
 - `API-MAP.md`: cada símbolo Swift esperado com a assinatura Rust e a linha. O Codex confere por ele.

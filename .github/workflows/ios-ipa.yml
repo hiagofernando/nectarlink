@@ -50,6 +50,8 @@ jobs:
         env:
           # O perfil release tira os simbolos, e o UniFFI le os metadados deles no passo seguinte.
           CARGO_PROFILE_RELEASE_STRIP: debuginfo
+          # Mesmo alvo do project.yml; sem isto o código C sai para o iOS do SDK e o link avisa.
+          IPHONEOS_DEPLOYMENT_TARGET: "17.0"
         run: |
           set -eu
           cargo rustc --locked -p nectarlink-ffi --lib --release --target aarch64-apple-ios --crate-type staticlib -- --print native-static-libs

@@ -85,3 +85,5 @@ targets:
           # core-foundation(-sys) via security-framework, system-configuration, iana-time-zone.
           - -framework
           - CoreFoundation
+          # libresolv: netdev lê os servidores DNS no iOS (res_9_ninit, res_9_getservers, res_9_ndestroy).
+          - -lresolv
